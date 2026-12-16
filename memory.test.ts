@@ -32,7 +32,7 @@ function makeCtx() {
       get: async (key: string) => store.get(key),
       set: async (key: string, value: unknown) => void store.set(key, value),
     },
-    generate: { text: async () => ({ text: "CHECKPOINT SUMMARY" }) },
+    experimental: { generate: { text: async () => ({ text: "CHECKPOINT SUMMARY" }) } },
   }
   return { ctx, tools, commands, hooks, prompts }
 }
@@ -144,6 +144,14 @@ describe("tools", () => {
     expect(found.content).toBe("MEMORY.md:1: deploy on friday")
   })
 
+  test("serializes concurrent appends without losing a line", async () => {
+    const { ctx, tools } = await boot()
+    const append = (text: string) =>
+      tool(tools, "memory_append").execute({ file: "notes.md", text }, { sessionID: "ses_1" })
+    await Promise.all([append("alpha"), append("beta")])
+    expect(await readOrEmpty(ctx, "notes.md")).toBe("alpha\nbeta")
+  })
+
   test("append rejects empty text", async () => {
     const { tools } = await boot()
     await expect(
@@ -225,7 +233,7 @@ describe("hooks", () => {
 
   test("falls back when the model call fails and messages are missing", async () => {
     const { ctx, hooks } = await boot()
-    ctx.generate.text = async () => {
+    ctx.experimental.generate.text = async () => {
       throw new Error("boom")
     }
     const event = { sessionID: "ses_1", model: { providerID: "test", id: "model" } }

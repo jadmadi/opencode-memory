@@ -58,7 +58,7 @@ repository is dirtied.
 - Session start: a prompt hook injects a token-budgeted slice of memory on the
   first prompt of a session. The budget is configurable and defaults to a small
   value. Only the most relevant sections are included when the budget is tight.
-- Compaction: the `compaction` hook asks a model, through `ctx.generate.text`,
+- Compaction: the `compaction` hook asks a model, through `ctx.experimental.generate.text`,
   for a structured checkpoint of the conversation and writes it to
   `checkpoint.md`. It sets the compaction summary from the same result.
 - Commands: `/remember <text>` appends to `MEMORY.md`, `/memory` prints the

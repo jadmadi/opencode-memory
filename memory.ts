@@ -10,7 +10,7 @@
 
 import { Plugin } from "@opencode/plugin"
 
-const VERSION = "2026.10.1"
+const VERSION = "2026.12.0"
 
 const FILES = ["MEMORY.md", "checkpoint.md", "notes.md"] as const
 type FileName = (typeof FILES)[number]
@@ -64,7 +64,20 @@ async function readOrEmpty(ctx: any, file: FileName): Promise<string> {
   return (await readFileOr(ctx, file)) ?? ""
 }
 
-async function writeFile(ctx: any, file: FileName, text: string): Promise<void> {
+const fileQueues = new Map<string, Promise<unknown>>()
+
+function serializeFile<T>(path: string, task: () => Promise<T>): Promise<T> {
+  const previous = fileQueues.get(path) ?? Promise.resolve()
+  const run = previous.catch(() => undefined).then(task)
+  fileQueues.set(path, run)
+  const clear = () => {
+    if (fileQueues.get(path) === run) fileQueues.delete(path)
+  }
+  run.then(clear, clear)
+  return run
+}
+
+async function writeRaw(ctx: any, file: FileName, text: string): Promise<void> {
   try {
     await Bun.write(filePath(ctx, file), text)
   } catch (error) {
@@ -72,10 +85,17 @@ async function writeFile(ctx: any, file: FileName, text: string): Promise<void> 
   }
 }
 
+async function writeFile(ctx: any, file: FileName, text: string): Promise<void> {
+  return serializeFile(filePath(ctx, file), () => writeRaw(ctx, file, text))
+}
+
 async function appendFile(ctx: any, file: FileName, text: string): Promise<void> {
-  const existing = await readOrEmpty(ctx, file)
-  const next = existing.length === 0 ? text : existing.endsWith("\n") ? `${existing}${text}` : `${existing}\n${text}`
-  await writeFile(ctx, file, next)
+  const path = filePath(ctx, file)
+  return serializeFile(path, async () => {
+    const existing = await readOrEmpty(ctx, file)
+    const next = existing.length === 0 ? text : existing.endsWith("\n") ? `${existing}${text}` : `${existing}\n${text}`
+    await writeRaw(ctx, file, next)
+  })
 }
 
 function searchLines(text: string, query: string): string[] {
@@ -135,7 +155,7 @@ function fallbackCheckpoint(messages: unknown): string {
 async function makeCheckpoint(ctx: any, model: { providerID: string; id: string } | undefined, messages: unknown): Promise<string> {
   if (model?.providerID && model?.id) {
     try {
-      const result = await ctx.generate.text({ model, prompt: buildCheckpointPrompt(messages) })
+      const result = await ctx.experimental.generate.text({ model, prompt: buildCheckpointPrompt(messages) })
       const text = typeof result?.text === "string" ? result.text.trim() : ""
       if (text) return text
     } catch (error) {

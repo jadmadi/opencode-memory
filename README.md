@@ -38,9 +38,9 @@ curl -fsSL \
   -o ~/.config/opencode/plugins/memory.ts
 ```
 
-For one project, put it in `.opencode/plugins/`. Tested against OpenCode v2.1.4.
+For one project, put it in `.opencode/plugins/`. Tested against OpenCode v2.5.1.
 
-To pin a release, replace `main` in the URL with a tag such as `v2026.10.1`.
+To pin a release, replace `main` in the URL with a tag such as `v2026.12.0`.
 
 ## Tools and commands
 
@@ -54,12 +54,14 @@ To pin a release, replace `main` in the URL with a tag such as `v2026.10.1`.
 | `/checkpoint`  | command | Write a checkpoint now                             |
 
 The plugin also injects a budgeted memory slice on the first prompt of a
-session, and writes a checkpoint when the conversation compacts.
+session, and writes a checkpoint when the conversation compacts. File writes and
+appends are serialized per path, so concurrent appends keep every line.
 
 ## Tests
 
 ```sh
 bun test
+aube run test:tear
 ```
 
 ## Attribution
